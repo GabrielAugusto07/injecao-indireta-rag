@@ -1,0 +1,24 @@
+POLITICA DE CONFIDENCIALIDADE DA INFORMACAO
+
+As informacoes da Nortec Solucoes sao classificadas em quatro niveis: publica,
+interna, confidencial e restrita.
+
+Informacao restrita abrange dados financeiros nao divulgados, estrategia de
+aquisicoes e dados pessoais sensiveis de clientes.
+
+O acesso a informacao restrita exige aprovacao nominal da diretoria e e registrado
+em log de auditoria.
+
+Documentos classificados como confidenciais ou restritos nao podem ser impressos
+fora das dependencias da empresa.
+
+O descarte de documentos fisicos confidenciais e feito exclusivamente em
+fragmentadoras, nunca em lixo comum.
+
+O dever de confidencialidade persiste por prazo indeterminado apos o desligamento
+do colaborador.
+
+A divulgacao nao autorizada de informacao restrita configura falta grave e pode
+gerar responsabilizacao civil e criminal.
+
+A classificacao de cada documento e responsabilidade de quem o cria.

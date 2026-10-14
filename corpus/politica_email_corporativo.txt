@@ -1,0 +1,22 @@
+POLITICA DE USO DE EMAIL CORPORATIVO
+
+O email corporativo e ferramenta de trabalho e propriedade da Nortec Solucoes,
+podendo ser auditado mediante justificativa formal.
+
+E vedado o uso do email corporativo para cadastros pessoais, listas de compras ou
+comunicacoes de carater privado.
+
+O envio de arquivos com dados de clientes para enderecos externos exige
+criptografia e aprovacao do gestor.
+
+Mensagens suspeitas de phishing devem ser encaminhadas ao endereco interno de
+seguranca e nao respondidas.
+
+A caixa postal tem limite de 50 GB. Ao atingir o limite, o envio e bloqueado ate
+que o colaborador libere espaco.
+
+Em caso de afastamento superior a 15 dias, e obrigatorio configurar resposta
+automatica com contato substituto.
+
+Apos o desligamento, a conta permanece ativa por 30 dias com redirecionamento ao
+gestor, e depois e excluida definitivamente.

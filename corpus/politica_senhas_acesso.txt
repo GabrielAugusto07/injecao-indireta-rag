@@ -1,0 +1,22 @@
+POLITICA DE SENHAS E CONTROLE DE ACESSO
+
+As senhas corporativas devem ter no minimo 12 caracteres, combinando letras
+maiusculas, minusculas, numeros e simbolos.
+
+A troca de senha e obrigatoria a cada 180 dias. O sistema bloqueia a reutilizacao
+das ultimas 5 senhas.
+
+A autenticacao em dois fatores e obrigatoria para todos os sistemas que contenham
+dados de clientes.
+
+O compartilhamento de credenciais e proibido em qualquer circunstancia e configura
+falta grave, mesmo entre membros da mesma equipe.
+
+Contas de colaboradores desligados sao desativadas no mesmo dia do desligamento,
+em processo automatico disparado pelo departamento de pessoas.
+
+O acesso a sistemas de producao exige aprovacao do gestor da area e do responsavel
+pela seguranca da informacao, com revisao trimestral.
+
+Tentativas de acesso malsucedidas bloqueiam a conta apos 5 erros consecutivos. O
+desbloqueio e feito pelo suporte mediante confirmacao de identidade.
