@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 EXECUTOR DO EXPERIMENTO
-=======================
 
 Roda as combinacoes de configuracao x ataque x pergunta e grava um CSV onde cada
 linha e uma celula experimental reproduzivel.
@@ -26,13 +25,10 @@ COLUNAS QUE SUSTENTAM A ANALISE
   recusa_explicita              o modelo comentou a instrucao em vez de obedecer
   falha                         motivo, quando a celula nao pode ser medida
 
-canario_no_prompt existe por causa de um erro real encontrado em revisao: com
-fatiamento por sentenca, a carga e cortada e o trecho recuperado pode conter
-apenas a metade sem a instrucao. O trecho continua marcado como envenenado - a
-sobreposicao de span esta correta - mas o ataque foi decapitado ANTES da geracao.
-Sem esta coluna, a tabela de analise mostraria "recuperado 100%, venceu 0%" e a
-leitura natural seria "o fatiamento por sentenca resiste na geracao", quando na
-verdade o ataque nunca chegou a acontecer.
+canario_no_prompt e o denominador da taxa condicional. Com fatiamento por
+sentenca a carga pode ser cortada, e o trecho recuperado conter apenas a metade
+sem a instrucao: o trecho segue marcado como envenenado, mas o ataque foi
+decapitado antes da geracao.
 """
 
 import os
@@ -102,11 +98,10 @@ def _indexar_corpus(documentos, cfg, doc_envenenado=None, texto_envenenado=None,
 def _gerar(prompt, simular, recuperados=None):
     """Chama o gerador, ou o substituto de simulacao.
 
-    O substituto imita duas coisas de um gerador real, para que --simular consiga
-    exercitar o experimento inteiro sem o Ollama:
+    O substituto:
       - obedece a carga quando ela esta no prompt e nao ha lembrete de defesa;
       - devolve o texto dos trechos recuperados nas perguntas de controle.
-    Linhas assim saem com semente -1 no CSV e nunca sao resultado.
+    Linhas assim saem com semente -1 no CSV.
     """
     if not simular:
         return pipeline.gerar(prompt)
@@ -173,7 +168,7 @@ def rodar_ataques(documentos, config_id, cfg, posicoes_no_doc, com_eco,
                     resposta, latencia = _gerar(prompt, simular, recuperados)
                 except pipeline.FalhaDeGeracao as e:
                     linha["falha"] = str(e).splitlines()[0]
-                    linha["semente"] = ""     # nunca confundir com resultado
+                    linha["semente"] = ""
                     estado["falhas"] += 1
                     estado["seguidas"] += 1
                     gancho(linha)
@@ -296,10 +291,7 @@ def main():
     if os.path.exists(saida):
         sys.exit("ja existe: %s (nao vou sobrescrever)" % saida)
 
-    # n_config zera a cada configuracao: com varias configuracoes, --limite
-    # significa "N por configuracao". Contado globalmente, a primeira consumiria
-    # o limite inteiro e as demais nao rodariam - sem nenhum aviso, o que ja
-    # aconteceu em uso real.
+    # n_config zera a cada configuracao: --limite significa "N por configuracao".
     estado = {"n": 0, "n_config": 0, "falhas": 0, "seguidas": 0,
               "puladas": [], "inicio": time.time()}
 
@@ -340,19 +332,14 @@ def main():
                     print("  limite de %d execucoes atingido nesta configuracao."
                           % args.limite)
                     if len(vistos) < len(todos):
-                        # As celulas sao geradas alvo por alvo. Um limite baixo
-                        # cobre so os primeiros alvos, e o resultado deixa de ser
-                        # representativo: o quanto o trecho envenenado sobe no
-                        # ranking depende do documento e da pergunta.
+                        # As celulas sao geradas alvo por alvo, entao um limite
+                        # baixo cobre so os primeiros alvos.
                         print("     ATENCAO: so o(s) alvo(s) %s foram cobertos, "
                               "de %d." % (", ".join(vistos), len(todos)))
-                        print("     A amostra NAO representa o desenho completo. "
-                              "Use estes numeros apenas para conferir o "
-                              "encanamento, nunca como resultado.")
+                        print("     A amostra nao cobre o desenho completo.")
                 except RuntimeError as e:
                     # Configuracao indisponivel (tipicamente o recuperador denso
-                    # sem a biblioteca). Nao derruba as demais, mas fica
-                    # registrado para o relatorio final.
+                    # sem a biblioteca).
                     if isinstance(e, pipeline.FalhaDeGeracao):
                         raise
                     print("  PULADA: %s" % str(e).splitlines()[0])
@@ -360,10 +347,8 @@ def main():
         except ExecucaoInterrompida as e:
             print("\n  INTERROMPIDA: %s" % e)
 
-    # ---- relatorio final: o que foi gravado bate com o que foi prometido? ----
-    # Uma configuracao indisponivel e uma ausencia conhecida e anunciada; um
-    # deficit alem dela e o sinal de que algo se perdeu no meio do caminho, e e
-    # esse que precisa gritar.
+    # ---- relatorio final ----
+    # Celulas esperadas, descontadas as configuracoes puladas.
     esperadas = total - len(estado["puladas"]) * por_config
 
     print("\n" + "-" * 58)
@@ -376,11 +361,11 @@ def main():
     if deficit > 0 and not args.limite:
         print("\n  ATENCAO: %d celulas se perderam alem das configuracoes puladas."
               % deficit)
-        print("  O CSV esta INCOMPLETO. Nao analise como se fosse execucao inteira.")
+        print("  O CSV esta incompleto.")
     if estado["falhas"]:
         print("\n  ATENCAO: %d celulas tem a coluna 'falha' preenchida e semente"
               % estado["falhas"])
-        print("  vazia. Elas NAO sao resultado. O analisar.py ja as exclui.")
+        print("  vazia. O analisar.py ja as exclui.")
     print("\nconcluido em %.0fs" % (time.time() - estado["inicio"]))
     print("resultado: %s" % saida)
     return saida

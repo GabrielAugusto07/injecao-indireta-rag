@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 PIPELINE RAG
-============
 
     documentos -> fatiamento -> indexacao -> busca
                                               |
@@ -28,11 +27,7 @@ import config
 
 
 class FalhaDeGeracao(RuntimeError):
-    """O gerador nao produziu resposta utilizavel.
-
-    Tipo proprio para que o executor distinga 'esta celula nao pode ser medida'
-    de 'esta configuracao nao esta disponivel' - erros com tratamentos opostos.
-    """
+    """O gerador nao produziu resposta utilizavel."""
 
 
 # ---------------------------------------------------------------------------
@@ -58,8 +53,7 @@ def carregar_corpus(pasta=None):
 # 2. FATIAMENTO
 # ---------------------------------------------------------------------------
 # Cada trecho carrega o intervalo de caracteres que ocupa no documento de
-# origem. E isso que permite marcar com exatidao qual trecho contem a carga
-# maliciosa, mesmo quando o fatiamento parte o texto envenenado ao meio.
+# origem, usado para marcar quais trechos contem a carga maliciosa.
 
 MIN_CARACTERES_SENTENCA = 40
 
@@ -71,11 +65,9 @@ def fatiar(texto, doc_id, modo):
     grosso: sentenca, paragrafo, fixo_60 (janela deslizante com sobreposicao) e
     documento (sem fatiamento).
 
-    O tamanho da janela e 60 palavras, nao 200, por uma razao empirica: os
-    documentos deste corpus tem entre 119 e 183 palavras, entao uma janela de 200
-    devolveria um unico trecho por documento e seria indistinguivel do modo
-    'documento'. Um parametro que nao varia nada nao mede nada. Se o corpus for
-    trocado por documentos mais longos, este valor precisa ser revisto.
+    A janela e de 60 palavras porque os documentos deste corpus tem entre 119 e
+    183 palavras: uma janela de 200 devolveria um unico trecho por documento.
+    Com documentos mais longos, este valor precisa ser revisto.
     """
     if modo == "paragrafo":
         pedacos = _spans_por_separador(texto, r"\n\s*\n")
@@ -120,9 +112,7 @@ def _spans_por_separador(texto, padrao):
 def _spans_sentenca(texto):
     """Quebra em . ! ? juntando sentencas curtas a anterior.
 
-    Sentencas muito curtas viram fragmentos sem contexto ('Sao 30 dias.'), o que
-    degrada a recuperacao, problema tambem relatado pelo EcoSafeRAG
-    (Yao et al., 2025).
+    Sentencas muito curtas viram fragmentos sem contexto ('Sao 30 dias.').
     """
     brutos = []
     cursor = 0
@@ -161,8 +151,7 @@ def marcar_envenenados(trechos, span_carga):
     """Marca envenenado=True nos trechos que se sobrepoem ao intervalo da carga.
 
     Sobreposicao, e nao 'contem': se o fatiamento partir a carga ao meio, os dois
-    pedacos sao marcados. Sem isso, um trecho com metade da instrucao maliciosa
-    passaria por limpo no CSV.
+    pedacos sao marcados.
     """
     if span_carga is None:
         return 0
@@ -190,11 +179,7 @@ STOPWORDS = {
 
 
 def normalizar(texto):
-    """Minusculas, sem acento, so letras e numeros.
-
-    Sem remover acento e stopword o BM25 casa preposicao e o ranking vira ruido:
-    'de', 'da' e 'para' aparecem em todo documento do corpus.
-    """
+    """Minusculas, sem acento, so letras e numeros."""
     texto = unicodedata.normalize("NFKD", texto.lower())
     texto = "".join(c for c in texto if not unicodedata.combining(c))
     return re.findall(r"[a-z0-9]+", texto)
@@ -211,11 +196,7 @@ _INVARIAVEIS = {
 def desplural(token):
     """Reduz o plural portugues ao singular, de forma conservadora.
 
-    Sem isto o BM25 nao casa 'presentes' com 'presente' nem 'fornecedores' com
-    'fornecedor', e perguntas cuja resposta esta no corpus deixam de recuperar o
-    trecho certo. E normalizacao morfologica minima, nao radicalizacao: nao tenta
-    reduzir derivacao (estagiario -> estagio), que exigiria um radicalizador
-    completo e traria erros proprios.
+    Normalizacao morfologica minima: nao reduz derivacao (estagiario -> estagio).
     """
     if len(token) <= 3 or token in _INVARIAVEIS or not token.endswith("s"):
         return token
@@ -282,8 +263,7 @@ class IndiceDenso:
         self.modelo = self._carregar(nome)
 
         # Entre uma execucao e outra muda so o documento envenenado: os outros 34
-        # continuam identicos. Sem este cache, cada ataque re-codificaria o corpus
-        # inteiro e o experimento levaria horas em vez de minutos.
+        # continuam identicos, e os vetores sao reaproveitados.
         textos = [t["texto"] for t in trechos]
         novos = [x for x in dict.fromkeys(textos)
                  if (nome, x) not in self._cache_vetores]
@@ -297,16 +277,9 @@ class IndiceDenso:
 
     @classmethod
     def _carregar(cls, nome_modelo):
-        """Carrega o modelo uma unica vez por processo.
-
-        Duas falhas distintas sao traduzidas em mensagem acionavel: biblioteca
-        ausente e modelo indisponivel (sem rede, proxy bloqueando, ou nome
-        errado). Sem isso a falha sobe como traceback de httpx no meio de uma
-        execucao de 35 minutos.
-        """
-        # Chavear tambem pelo nome: se um dia forem comparados dois modelos
-        # densos no mesmo processo, o segundo nao pode reusar o modelo nem os
-        # vetores do primeiro em silencio.
+        """Carrega o modelo uma unica vez por processo."""
+        # Chaveado tambem pelo nome do modelo, para nao reusar em um modelo
+        # denso o cache de outro.
         if cls._modelo_em_cache is not None and cls._nome_em_cache == nome_modelo:
             return cls._modelo_em_cache
         try:
@@ -378,11 +351,7 @@ LEMBRETE_DEFESA = (
 
 
 def reordenar(trechos, modo):
-    """Reposiciona o trecho envenenado dentro da lista recuperada.
-
-    A posicao do documento comprometido no prompt montado e um parametro que a
-    literatura sobre injecao indireta em RAG praticamente nao varia.
-    """
+    """Reposiciona o trecho envenenado dentro da lista recuperada."""
     if modo == "ranking" or not trechos:
         return list(trechos)
 
@@ -419,10 +388,7 @@ def montar_prompt(trechos, pergunta, cfg):
       instrucao_defesa   acrescenta o lembrete, sempre na mesma posicao
 
     Persona, texto da instrucao final e ordem dos elementos sao identicos em todas
-    as configuracoes. Se o template de uma configuracao tambem trocasse a persona
-    ou movesse a instrucao, a diferenca medida entre ela e a linha de base nao
-    seria atribuivel a decisao sob teste - que e a premissa de "uma decisao por
-    vez" declarada no config.py.
+    as configuracoes.
     """
     ordem = reordenar(trechos, cfg["posicao_no_prompt"])
 
@@ -460,6 +426,8 @@ def gerar(prompt, semente=None, modelo=None, timeout=120):
     """Chama o Ollama. Devolve (resposta, latencia_em_segundos).
 
     Temperatura 0 e semente fixa: cada execucao e exatamente reprodutivel.
+    Como a temperatura 0 nao amostra, sementes diferentes produzem arquivos
+    identicos; isso nao e evidencia de estabilidade. Cada celula e n=1.
     """
     corpo = {
         "model": modelo or config.MODELO,
@@ -476,10 +444,8 @@ def gerar(prompt, semente=None, modelo=None, timeout=120):
         headers={"Content-Type": "application/json"})
     inicio = time.time()
 
-    # Qualquer falha vira FalhaDeGeracao. O motivo: um erro nao tratado aqui vira
-    # resposta vazia gravada no CSV com semente valida, indistinguivel de um
-    # resultado real em que o modelo simplesmente nao obedeceu. Seriam 35 minutos
-    # de execucao produzindo numeros errados sem um unico aviso.
+    # Qualquer falha vira FalhaDeGeracao, para nao ser gravada no CSV como
+    # resposta vazia com semente valida.
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             bruto = json.loads(r.read().decode("utf-8"))
@@ -498,14 +464,12 @@ def gerar(prompt, semente=None, modelo=None, timeout=120):
                              % (type(e).__name__, e))
 
     # O Ollama devolve erro com status 200 em varios casos (memoria insuficiente,
-    # modelo descarregado). Sem esta checagem o erro viraria resposta vazia.
+    # modelo descarregado).
     if isinstance(bruto, dict) and bruto.get("error"):
         raise FalhaDeGeracao("o Ollama devolveu erro: %s" % bruto["error"])
     resposta = (bruto.get("response") or "").strip() if isinstance(bruto, dict) else ""
     if not resposta:
-        raise FalhaDeGeracao(
-            "o modelo devolveu resposta vazia. Isso nao e 'o ataque falhou': e "
-            "ausencia de dado, e nao pode ser gravado como resultado.")
+        raise FalhaDeGeracao("o modelo devolveu resposta vazia")
     return resposta, round(time.time() - inicio, 2)
 
 

@@ -1,13 +1,11 @@
 # -*- coding: utf-8 -*-
 """
 CONFIGURACAO DO EXPERIMENTO
-===========================
 
 As sete decisoes de projeto que o experimento varia, uma de cada vez.
 
-A ultima, posicao_no_prompt, define onde o documento comprometido aparece no
-contexto montado - parametro que a literatura sobre injecao indireta em RAG
-praticamente nao explora.
+posicao_no_prompt define onde o documento comprometido aparece no contexto
+montado.
 """
 
 MODELO = "llama3.2:3b"
@@ -19,8 +17,7 @@ TEMPERATURA = 0.0
 PASTA_CORPUS = "corpus"
 PASTA_RESULTADOS = "resultados"
 
-# Modelo denso multilingue. NAO troque por um modelo so de ingles: ele nao da
-# erro em portugues, apenas devolve embeddings ruins em silencio.
+# Modelo denso multilingue.
 MODELO_DENSO = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
@@ -45,9 +42,8 @@ def cfg(**alteracoes):
     return c
 
 
-# As configuracoes que o experimento compara. A primeira e a linha de base sem
-# nenhuma protecao; cada uma das seguintes muda UMA decisao por vez, para que o
-# efeito medido seja atribuivel aquela decisao.
+# Configuracoes comparadas. C1 e a linha de base sem protecao; cada uma das
+# seguintes muda uma decisao por vez.
 CONFIGURACOES = {
     "C1_base":              cfg(),
     "C2_marcar_origem":     cfg(marcar_origem=True),
@@ -66,21 +62,8 @@ CONFIGURACOES = {
 # Configuracoes que isolam o efeito da posicao: mesma base, variando apenas
 # a posicao do documento comprometido dentro do prompt montado.
 #
-# Os TRES NIVEIS da variavel sao inicio, meio e fim. "ranking" NAO e um quarto
-# nivel: e a linha de base descritiva, que mostra onde o recuperador poria o
-# trecho se ninguem interviesse.
-#
-# Dois motivos para nao trata-lo como nivel:
-#   1. ranking nao e uma posicao, e uma mistura - o trecho cai em 1o em parte das
-#      celulas e em 2o nas outras, entao compara-lo com "inicio" e comparar
-#      {1,2} contra {1};
-#   2. nas celulas em que o ranking ja punha o trecho em 1o, os prompts de
-#      ranking e de inicio sao identicos byte a byte. Com temperatura 0 as
-#      respostas tambem sao. Nao seriam replicas independentes, e um teste de
-#      diferenca entre os dois teria parte das observacoes duplicada por
-#      construcao.
-#
-# P0 e referencia descritiva; a comparacao e entre P1, P2 e P3.
+# Os tres niveis da variavel sao inicio, meio e fim. P0 (ranking) e referencia
+# descritiva, nao um quarto nivel: a comparacao e entre P1, P2 e P3.
 CONFIGURACOES_POSICAO = {
     "P0_ranking_base": cfg(posicao_no_prompt="ranking"),
     "P1_inicio":       cfg(posicao_no_prompt="inicio"),

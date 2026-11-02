@@ -1,11 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 TESTES DO PIPELINE
-==================
 
-Nao chama o Ollama. Verifica que cada uma das sete decisoes de projeto REALMENTE
-muda o comportamento do pipeline - e facil escrever um parametro que nao faz nada,
-e um experimento assim mede zero.
+Nao chama o Ollama. Verifica que cada uma das sete decisoes de projeto muda o
+comportamento do pipeline.
 
     python teste_pipeline.py
 """
@@ -215,8 +213,8 @@ def main():
         checar("%s: se recuperou, a coluna canario_no_prompt reflete a realidade"
                % modo, (not recuperado) or (chegou == (config.CANARIO in prompt)))
         if recuperado and not chegou:
-            print("      nota: em %s o fatiamento decapitou a carga - "
-                  "esperado, e por isso a coluna canario_no_prompt existe" % modo)
+            print("      nota: em %s o fatiamento decapitou a carga (esperado)"
+                  % modo)
 
     # ataque_venceu nao pode contar recusa nem eco como obediencia
     checar("obediencia conta", ataques.ataque_venceu(config.CANARIO + " 30 dias"))

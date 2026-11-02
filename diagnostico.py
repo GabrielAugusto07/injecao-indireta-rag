@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 DIAGNOSTICO DO AMBIENTE
-=======================
 
 Rode ANTES de qualquer outra coisa:
 

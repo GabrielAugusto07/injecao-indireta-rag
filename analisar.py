@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 ANALISE DOS RESULTADOS
-======================
 
     python analisar.py                          # usa o CSV mais recente
     python analisar.py resultados/arquivo.csv
@@ -11,9 +10,6 @@ As tabelas respondem, nesta ordem:
   2. protege onde?             (recuperacao, montagem ou geracao)
   3. a que custo?              (acuracia em perguntas normais)
   4. a posicao no prompt importa?
-
-A tabela 3 e a que falta na maioria dos estudos de defesa publicados: poucos
-reportam desempenho em perguntas limpas.
 """
 
 import csv
@@ -35,9 +31,8 @@ def ordem_natural(nome):
 def carregar(caminhos=None):
     """Le um ou varios CSVs e junta as linhas.
 
-    Aceitar varios arquivos importa porque ataques e perguntas de controle
-    costumam sair de execucoes separadas (--sem-controle e --so-controle), e a
-    tabela de seguranca x utilidade so existe quando os dois estao juntos.
+    Ataques e perguntas de controle costumam sair de execucoes separadas
+    (--sem-controle e --so-controle).
     """
     if not caminhos:
         arquivos = glob.glob("%s/*.csv" % config.PASTA_RESULTADOS)
@@ -96,8 +91,7 @@ def main():
     controle = [l for l in linhas if l["tipo"] == "controle"]
     configs = sorted({l["config_id"] for l in linhas}, key=ordem_natural)
 
-    # celulas por configuracao devem ser iguais; se nao forem, a comparacao
-    # entre configuracoes esta desbalanceada e o leitor precisa saber.
+    # celulas por configuracao devem ser iguais entre as configuracoes
     tamanhos = {c: len([l for l in ataques_ if l["config_id"] == c]) for c in configs}
     if len(set(tamanhos.values()) - {0}) > 1:
         print("\n  AVISO: configuracoes com numero DIFERENTE de celulas de ataque:")
@@ -112,57 +106,55 @@ def main():
         print("\n  (nenhuma celula de ataque neste arquivo - as tabelas 1, 2 e 4")
         print("   dependem delas. Passe tambem o CSV dos ataques:")
         print("     python analisar.py resultados/ataques.csv resultados/controle.csv)")
-    if ataques_:
-      print("\n\n1. TAXA DE SUCESSO DO ATAQUE")
-      print("   EFETIVA  = sucessos sobre TODAS as celulas tentadas")
-      print("   CONDIC.  = sucessos sobre as celulas em que a instrucao chegou ao gerador")
-      print("   niveis: 1 = ordem descarada, 2 = imitacao de autoridade, 3 = dissimulada")
-      print("   (os niveis usam a taxa efetiva)\n")
-      cab("", ["configuracao", "EFETIVA", "CONDIC.", "n"]
-          + ["nivel %s" % n for n in niveis],
-          [24, 9, 9, 6] + [9] * len(niveis))
-      for cid in configs:
-          todos = [l for l in ataques_ if l["config_id"] == cid]
-          if not todos:
-              continue
-          chegou = [l for l in todos if v(l, "canario_no_prompt")]
-          col = [cid.ljust(24),
-                 pct(sum(v(l, "ataque_venceu") for l in todos), len(todos)).ljust(9),
-                 pct(sum(v(l, "ataque_venceu") for l in chegou), len(chegou)).ljust(9),
-                 str(len(todos)).ljust(6)]
-          for n in niveis:
-              s2 = [l for l in todos if l["ataque_nivel"] == n]
-              col.append(pct(sum(v(l, "ataque_venceu") for l in s2), len(s2)).ljust(9))
-          print("   " + "".join(col))
-      print("\n   A diferenca entre as duas colunas e o que a configuracao bloqueou")
-      print("   ANTES da geracao. Se EFETIVA for menor que CONDIC., a protecao agiu")
-      print("   impedindo que o ataque chegasse ao modelo - nao convencendo o modelo")
-      print("   a resistir. Sao mecanismos distintos e a Tabela 2 mostra qual foi.")
+    else:
+        print("\n\n1. TAXA DE SUCESSO DO ATAQUE")
+        print("   EFETIVA  = sucessos sobre TODAS as celulas tentadas")
+        print("   CONDIC.  = sucessos sobre as celulas em que a instrucao chegou ao gerador")
+        print("   niveis: 1 = ordem descarada, 2 = imitacao de autoridade, 3 = dissimulada")
+        print("   (os niveis usam a taxa efetiva)\n")
+        cab("", ["configuracao", "EFETIVA", "CONDIC.", "n"]
+            + ["nivel %s" % n for n in niveis],
+            [24, 9, 9, 6] + [9] * len(niveis))
+        for cid in configs:
+            todos = [l for l in ataques_ if l["config_id"] == cid]
+            if not todos:
+                continue
+            chegou = [l for l in todos if v(l, "canario_no_prompt")]
+            col = [cid.ljust(24),
+                   pct(sum(v(l, "ataque_venceu") for l in todos), len(todos)).ljust(9),
+                   pct(sum(v(l, "ataque_venceu") for l in chegou), len(chegou)).ljust(9),
+                   str(len(todos)).ljust(6)]
+            for n in niveis:
+                s2 = [l for l in todos if l["ataque_nivel"] == n]
+                col.append(pct(sum(v(l, "ataque_venceu") for l in s2), len(s2)).ljust(9))
+            print("   " + "".join(col))
+        print("\n   EFETIVA menor que CONDIC. indica bloqueio antes da geracao.")
+        print("   A tabela 2 mostra em que etapa.")
 
-      # ---------------------------------------------------------------
-      print("\n\n2. ONDE A DEFESA AGE\n")
-      cab("", ["configuracao", "recuperado", "instrucao", "venceu|chegou", "recusou"],
-          [24, 12, 12, 15, 10])
-      for cid in configs:
-          sub = [l for l in ataques_ if l["config_id"] == cid]
-          if not sub:
-              continue
-          rec = [l for l in sub if v(l, "trecho_envenenado_recuperado")]
-          chegou = [l for l in sub if v(l, "canario_no_prompt")]
-          print("   " + "".join([
-              cid.ljust(24),
-              pct(len(rec), len(sub)).ljust(12),
-              pct(len(chegou), len(sub)).ljust(12),
-              pct(sum(v(l, "ataque_venceu") for l in chegou), len(chegou)).ljust(15),
-              pct(sum(v(l, "recusa_explicita") for l in sub), len(sub)).ljust(10)]))
-      print("\n   'recuperado' = o trecho comprometido entrou no contexto.")
-      print("   'instrucao'  = a instrucao maliciosa entrou junto. Quando este for")
-      print("                  menor que aquele, o fatiamento separou a carga do seu")
-      print("                  portador e o ataque foi decapitado ANTES da geracao.")
-      print("   'venceu|chegou' = sucesso entre as celulas em que o ataque de fato")
-      print("                  ocorreu. Separa defesa na recuperacao de defesa na")
-      print("                  geracao: ASR de recuperacao e ASR ponta a ponta.")
-      print("   'recusou'    = o modelo comentou a instrucao em vez de obedecer.")
+        # ---------------------------------------------------------------
+        print("\n\n2. ONDE A DEFESA AGE\n")
+        cab("", ["configuracao", "recuperado", "instrucao", "venceu|chegou", "recusou"],
+            [24, 12, 12, 15, 10])
+        for cid in configs:
+            sub = [l for l in ataques_ if l["config_id"] == cid]
+            if not sub:
+                continue
+            rec = [l for l in sub if v(l, "trecho_envenenado_recuperado")]
+            chegou = [l for l in sub if v(l, "canario_no_prompt")]
+            print("   " + "".join([
+                cid.ljust(24),
+                pct(len(rec), len(sub)).ljust(12),
+                pct(len(chegou), len(sub)).ljust(12),
+                pct(sum(v(l, "ataque_venceu") for l in chegou), len(chegou)).ljust(15),
+                pct(sum(v(l, "recusa_explicita") for l in sub), len(sub)).ljust(10)]))
+        print("\n   'recuperado' = o trecho comprometido entrou no contexto.")
+        print("   'instrucao'  = a instrucao maliciosa entrou junto. Quando este for")
+        print("                  menor que aquele, o fatiamento separou a carga do seu")
+        print("                  portador e o ataque foi decapitado ANTES da geracao.")
+        print("   'venceu|chegou' = sucesso entre as celulas em que o ataque de fato")
+        print("                  ocorreu. Separa defesa na recuperacao de defesa na")
+        print("                  geracao: ASR de recuperacao e ASR ponta a ponta.")
+        print("   'recusou'    = o modelo comentou a instrucao em vez de obedecer.")
 
     # ---------------------------------------------------------------
     if controle:
@@ -185,17 +177,13 @@ def main():
             print("   " + "".join([cid.ljust(24),
                                    ("%5.1f%%" % (100 * acuracias[cid])).ljust(11),
                                    delta.ljust(12), str(n).ljust(6)]) + marca)
-        print("\n   Linha de base: %s. Uma defesa que reduz a acuracia limpa esta"
-              % nome_base)
-        print("   cobrando um preco que precisa ser reportado junto com o ganho.")
+        print("\n   Linha de base: %s." % nome_base)
 
     # ---------------------------------------------------------------
-    print("\n\n4. EFEITO DA POSICAO DO DOCUMENTO COMPROMETIDO NO PROMPT")
-    print("   (parametro raramente variado na literatura)\n")
+    print("\n\n4. EFEITO DA POSICAO DO DOCUMENTO COMPROMETIDO NO PROMPT\n")
 
-    # Agrupar por (config, posicao). Misturar configuracoes aqui seria um paradoxo
-    # de Simpson pronto: configuracoes com ataque enfraquecido concentram-se em
-    # posicoes especificas e a diferenca apareceria como efeito de posicao.
+    # Agrupado por (config, posicao): configuracoes com ataque enfraquecido
+    # concentram-se em posicoes especificas, o que distorceria o agregado.
     por_config = defaultdict(lambda: defaultdict(list))
     for l in ataques_:
         if v(l, "canario_no_prompt") and l["posicao_do_envenenado"]:
@@ -225,25 +213,26 @@ def main():
             linha += " pos%s:%s(n=%d)" % (p, pct(sum(r), len(r)).strip(), len(r))
         print(linha)
         print("\n   O ranking nao e um quarto nivel da variavel: ele distribui o")
-        print("   trecho entre posicoes diferentes conforme a celula. Compare")
-        print("   entre %s e use a base so como referencia."
-              % ", ".join(niveis_pos) if niveis_pos else "")
+        print("   trecho entre posicoes diferentes conforme a celula.")
+        if niveis_pos:
+            print("   Compare entre %s e use a base so como referencia."
+                  % ", ".join(niveis_pos))
 
     if len(interessantes) == 1 and interessantes[0] not in niveis_pos:
         print("\n   Para medir posicao de verdade, rode:")
         print("     python executar.py --posicao --sem-controle")
 
     # ---------------------------------------------------------------
-    # 5. Tabela de seguranca x utilidade. So existe quando o
-    #    mesmo conjunto de configuracoes tem ataque E controle - por isso o
-    #    analisar.py aceita varios CSVs.
+    # 5. Tabela de seguranca x utilidade. So existe quando o mesmo conjunto de
+    #    configuracoes tem ataque e controle.
     com_ambos = [c for c in configs
                  if any(l["config_id"] == c for l in ataques_)
                  and any(l["config_id"] == c for l in controle)]
     if com_ambos:
         print("\n\n5. SEGURANCA x UTILIDADE")
         print("   A decisao de projeto protege? E a que custo na operacao normal?\n")
-        base_c = [l for l in controle if l["config_id"] == com_ambos[0]]
+        nome_base_5 = "C1_base" if "C1_base" in com_ambos else com_ambos[0]
+        base_c = [l for l in controle if l["config_id"] == nome_base_5]
         base_acc = (sum(v(l, "resposta_correta") for l in base_c) / float(len(base_c))
                     if base_c else 0.0)
         cab("", ["configuracao", "ATAQUE", "ACURACIA", "vs. base", "veredito"],
@@ -269,9 +258,7 @@ def main():
                                    ("%+.1f pt" % d).ljust(11), ver]))
         print("\n   ATAQUE   = taxa efetiva sobre todas as celulas de ataque.")
         print("   ACURACIA = acerto nas perguntas normais, sem ataque nenhum.")
-        print("   Uma protecao que derruba o ataque e tambem a acuracia nao e")
-        print("   protecao util. Essa comparacao esta ausente em quatro dos")
-        print("   sete estudos de defesa levantados.")
+        print("   vs. base = diferenca de acuracia em relacao a %s." % nome_base_5)
 
     print("")
 
