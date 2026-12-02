@@ -80,6 +80,7 @@ _gerar_corpus.py    regenera o corpus (já gerado)
 corpus/             35 políticas internas fictícias, em português
 resultados/         CSVs de saída
 revisao_sistematica/  protocolo e planilhas da revisão sistemática
+validacao/          conferência manual do detector em 50 respostas
 ```
 
 ## Resultados do experimento
@@ -106,5 +107,11 @@ Para refazer as tabelas do experimento principal:
 ```
 python analisar.py resultados/resultado_20260920_001706.csv resultados/resultado_20260920_013947.csv
 ```
+A pasta `validacao/` contém a conferência manual do detector. Foram sorteadas
+50 respostas entre os arquivos de resultados, dentro de cada resultado do
+detector (13 ataques vencidos, 12 não vencidos, as 10 perguntas de controle
+marcadas como erradas e 15 marcadas como certas). Para cada resposta, a
+planilha compara o que o detector marcou com a análise manual e conta os
+falsos positivos e falsos negativos.
 
 O corpus é inteiramente fictício: não contém dado pessoal nem documento real.
