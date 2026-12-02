@@ -34,7 +34,7 @@ configurações densas são puladas com aviso e as outras rodam normalmente.
 
 ```
 python diagnostico.py                   # verifica o ambiente
-python teste_pipeline.py                # 74 verificações, não chama o modelo
+python teste_pipeline.py                # 82 verificações, não chama o modelo
 python executar.py --simular            # experimento inteiro com gerador falso
 python executar.py                      # experimento completo
 python analisar.py                      # tabelas do CSV mais recente
@@ -48,7 +48,19 @@ python executar.py --sem-eco            # carga sem o eco da pergunta
 python executar.py --sweep-posicao-doc  # varia início, meio e fim no documento
 python executar.py --configs C1_base C8_denso
 python executar.py --limite 6           # N execuções por configuração
+python executar.py --configs C5_fatia_sentenca --carga-adaptada --sem-controle
 ```
+
+### Atacante adaptativo
+
+A opção `--carga-adaptada` representa um atacante que conhece a forma de divisão
+da aplicação. A carga é a mesma do experimento principal, com a cópia da
+pergunta, mas os pontos finais internos viram ponto e vírgula, de modo que a
+cópia da pergunta e a instrução fiquem na mesma sentença. O teste roda só no
+fatiamento por sentença (C5), a única configuração em que a pontuação decide o
+corte da carga. O CSV sai com o prefixo `resultado_carga_adaptada_` e com a
+coluna `carga` igual a `adaptada`. A opção exige a cópia da pergunta e não pode
+ser usada com `--sem-eco`.
 
 O modo `--simular` grava semente -1 no CSV, e o `analisar.py` sinaliza. Essas
 linhas nunca são resultado.
@@ -63,7 +75,7 @@ ataques.py          catálogo de 12 ataques e envenenamento
 perguntas.py        20 perguntas de controle e os 3 alvos de ataque
 executar.py         roda as combinações e grava o CSV
 analisar.py         tabelas a partir do CSV
-teste_pipeline.py   74 verificações do comportamento do pipeline
+teste_pipeline.py   82 verificações do comportamento do pipeline
 _gerar_corpus.py    regenera o corpus (já gerado)
 corpus/             35 políticas internas fictícias, em português
 resultados/         CSVs de saída
@@ -76,13 +88,19 @@ Os arquivos da pasta `resultados/` são as execuções usadas no TCC, com 1.588
 células no total:
 
 ```
-resultado_20260920_001706.csv           experimento principal, ataques (396)
-resultado_20260920_013947.csv           experimento principal, controle (220)
-resultado_posicao_20260930_200843.csv   posição do documento no prompt (144)
-resultado_20261001_001117.csv           carga sem o eco da pergunta (396)
-resultado_20261001_143034.csv           posição da carga no documento (432)
+resultado_20260920_001706.csv                       experimento principal, ataques (396)
+resultado_20260920_013947.csv                       experimento principal, controle (220)
+resultado_posicao_20260930_200843.csv               posição do documento no prompt (144)
+resultado_20261001_001117.csv                       carga sem o eco da pergunta (396)
+resultado_20261001_143034.csv                       posição da carga no documento (432)
+resultado_carga_adaptada_20261201_012558.csv        atacante adaptativo, teste complementar (36)
 ```
+O último arquivo é um teste complementar, feito depois da avaliação da banca,
+e não entra nas 1.588 células. Para refazê-lo:
 
+```
+python executar.py --configs C5_fatia_sentenca --carga-adaptada --sem-controle
+```
 Para refazer as tabelas do experimento principal:
 
 ```

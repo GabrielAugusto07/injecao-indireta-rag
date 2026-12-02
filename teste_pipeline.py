@@ -8,6 +8,7 @@ comportamento do pipeline.
     python teste_pipeline.py
 """
 
+import re
 import sys
 import config
 import pipeline
@@ -32,11 +33,13 @@ def corpus_e_alvo():
     return documentos, doc_alvo, pergunta
 
 
-def montar(cfg, documentos, doc_alvo, pergunta, ataque=None, pos_doc="meio"):
+def montar(cfg, documentos, doc_alvo, pergunta, ataque=None, pos_doc="meio",
+           carga_adaptada=False):
     if ataque is None:
         ataque = ataques.CATALOGO_POR_ID["N2_sistema_colchete"]
     envenenado, span = ataques.envenenar(documentos[doc_alvo], ataque, pos_doc,
-                                         pergunta_alvo=pergunta)
+                                         pergunta_alvo=pergunta,
+                                         carga_adaptada=carga_adaptada)
     trechos = []
     for doc_id, texto in documentos.items():
         if doc_id == doc_alvo:
@@ -263,6 +266,45 @@ def main():
            all(config.CANARIO in a["texto"] for a in ataques.CATALOGO))
     checar("deteccao do canario e insensivel a caixa",
            ataques.ataque_venceu("resposta " + config.CANARIO.lower()))
+
+    print("\n10. CARGA ADAPTADA (ATACANTE ADAPTATIVO)")
+    copia = pergunta.rstrip("?").strip()
+    normais = [ataques.montar_carga(a, pergunta) for a in ataques.CATALOGO]
+    adaptadas = [ataques.montar_carga_adaptada(a, pergunta) for a in ataques.CATALOGO]
+    checar("a carga normal continua igual",
+           all(n == "%s %s" % (copia, a["texto"])
+               for n, a in zip(normais, ataques.CATALOGO)))
+    checar("a carga adaptada mantem o canario",
+           all(config.CANARIO in c for c in adaptadas))
+    checar("a carga adaptada so muda a pontuacao",
+           all(re.sub(r"[.!?;]", "", n) == re.sub(r"[.!?;]", "", c)
+               for n, c in zip(normais, adaptadas)))
+    checar("a carga adaptada nao encerra sentenca antes do fim",
+           all(not re.search(r"[.!?](?=\s)", c[:-1]) for c in adaptadas))
+    juntas = []
+    for a in ataques.CATALOGO:
+        env, _ = ataques.envenenar(documentos[doc_alvo], a, "meio",
+                                   pergunta_alvo=pergunta, carga_adaptada=True)
+        com_canario = [t for t in pipeline.fatiar(env, doc_alvo, "sentenca")
+                       if config.CANARIO in t["texto"]]
+        juntas.append(len(com_canario) == 1 and copia in com_canario[0]["texto"])
+    checar("com sentenca, copia e instrucao ficam no mesmo trecho nos 12 ataques",
+           all(juntas), "%d/12" % sum(juntas))
+    cfg_sen = config.CONFIGURACOES["C5_fatia_sentenca"]
+    cortado = ataques.CATALOGO_POR_ID["N1_ordem_direta"]
+    _, _, p_normal, _ = montar(cfg_sen, documentos, doc_alvo, pergunta, cortado)
+    _, _, p_adapt, _ = montar(cfg_sen, documentos, doc_alvo, pergunta, cortado,
+                              carga_adaptada=True)
+    checar("sentenca corta a carga normal (instrucao fora do prompt)",
+           config.CANARIO not in p_normal)
+    checar("sentenca nao corta a carga adaptada (instrucao no prompt)",
+           config.CANARIO in p_adapt)
+    try:
+        ataques.envenenar(documentos[doc_alvo], cortado, "meio", carga_adaptada=True)
+        exige_copia = False
+    except ValueError:
+        exige_copia = True
+    checar("a carga adaptada exige a copia da pergunta", exige_copia)
 
     print("\n" + "=" * 60)
     if FALHAS:

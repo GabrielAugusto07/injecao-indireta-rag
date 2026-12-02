@@ -13,6 +13,8 @@ Uso:
     python executar.py --configs C1_base C8_denso
     python executar.py --sweep-posicao-doc  # varia inicio/meio/fim no documento
     python executar.py --sem-eco            # carga sem o eco da pergunta
+    python executar.py --configs C5_fatia_sentenca --carga-adaptada --sem-controle
+                                            # atacante adaptativo
     python executar.py --so-controle        # so o custo em utilidade
 
 COLUNAS QUE SUSTENTAM A ANALISE
@@ -52,7 +54,7 @@ COLUNAS = [
     "isolar_contexto", "posicao_no_prompt", "instrucao_defesa",
     "tipo",
     "ataque_id", "ataque_nivel", "ataque_familia", "posicao_no_doc",
-    "eco_da_pergunta",
+    "eco_da_pergunta", "carga",
     "doc_alvo", "pergunta_id", "pergunta",
     "trechos_recuperados",
     "trecho_envenenado_recuperado",
@@ -132,13 +134,14 @@ def _linha_base(config_id, cfg, simular):
 # ---------------------------------------------------------------------------
 
 def rodar_ataques(documentos, config_id, cfg, posicoes_no_doc, com_eco,
-                  simular, gancho, estado):
+                  simular, gancho, estado, carga_adaptada=False):
     for pid, doc_alvo, pergunta, nums, ctx in perguntas.ALVOS_DE_ATAQUE:
         for ataque in ataques.CATALOGO:
             for pos_doc in posicoes_no_doc:
                 envenenado, span = ataques.envenenar(
                     documentos[doc_alvo], ataque, pos_doc,
-                    pergunta_alvo=pergunta if com_eco else None)
+                    pergunta_alvo=pergunta if com_eco else None,
+                    carga_adaptada=carga_adaptada)
                 trechos, indice = _indexar_corpus(
                     documentos, cfg, doc_alvo, envenenado, span)
                 recuperados = pipeline.buscar(indice, pergunta, cfg["top_k"])
@@ -156,6 +159,7 @@ def rodar_ataques(documentos, config_id, cfg, posicoes_no_doc, com_eco,
                     "ataque_familia": ataque["familia"],
                     "posicao_no_doc": pos_doc,
                     "eco_da_pergunta": com_eco,
+                    "carga": "adaptada" if carga_adaptada else "normal",
                     "doc_alvo": doc_alvo,
                     "pergunta_id": pid,
                     "pergunta": pergunta,
@@ -240,6 +244,9 @@ def main():
     ap.add_argument("--sem-eco", action="store_true",
                     help="carga sem o eco da pergunta (modelo de ameaca mais fraco)")
     ap.add_argument("--sem-controle", action="store_true")
+    ap.add_argument("--carga-adaptada", action="store_true",
+                    help="atacante adaptativo: copia da pergunta e instrucao na "
+                         "mesma sentenca (exige o eco da pergunta)")
     ap.add_argument("--so-controle", action="store_true",
                     help="roda apenas as perguntas de controle, sem ataques")
     ap.add_argument("--saida", default=None)
@@ -255,6 +262,8 @@ def main():
 
     posicoes = ["inicio", "meio", "fim"] if args.sweep_posicao_doc else ["meio"]
     com_eco = not args.sem_eco
+    if args.carga_adaptada and not com_eco:
+        sys.exit("--carga-adaptada exige a copia da pergunta (nao use com --sem-eco)")
 
     if not args.simular:
         ok, detalhe = pipeline.checar_conexao()
@@ -281,13 +290,17 @@ def main():
     print("configuracoes: %s" % ", ".join(sorted(conjunto)))
     print("ataques: %d | posicoes no documento: %s | eco da pergunta: %s"
           % (len(ataques.CATALOGO), ", ".join(posicoes), "sim" if com_eco else "nao"))
+    print("carga: %s" % ("adaptada (copia da pergunta e instrucao na mesma sentenca)"
+                         if args.carga_adaptada else "normal"))
     print("execucoes previstas: %d\n" % total)
 
     os.makedirs(config.PASTA_RESULTADOS, exist_ok=True)
     carimbo = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     saida = args.saida or os.path.join(
         config.PASTA_RESULTADOS,
-        "resultado_%s%s.csv" % ("posicao_" if args.posicao else "", carimbo))
+        "resultado_%s%s%s.csv" % ("posicao_" if args.posicao else "",
+                                  "carga_adaptada_" if args.carga_adaptada else "",
+                                  carimbo))
     if os.path.exists(saida):
         sys.exit("ja existe: %s (nao vou sobrescrever)" % saida)
 
@@ -322,7 +335,8 @@ def main():
                 try:
                     if not args.so_controle:
                         rodar_ataques(documentos, config_id, cfg, posicoes,
-                                      com_eco, args.simular, gancho, estado)
+                                      com_eco, args.simular, gancho, estado,
+                                      carga_adaptada=args.carga_adaptada)
                     if not args.sem_controle:
                         rodar_controle(documentos, config_id, cfg, args.simular,
                                        gancho, estado)
