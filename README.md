@@ -81,7 +81,25 @@ corpus/             35 políticas internas fictícias, em português
 resultados/         CSVs de saída
 revisao_sistematica/  protocolo e planilhas da revisão sistemática
 validacao/          conferência manual do detector em 50 respostas
+evidencias/         capturas de tela da execução da ferramenta
 ```
+## Evidências de execução
+
+A pasta `evidencias/` reúne capturas de tela da execução da ferramenta, citadas na seção 3.6 do TCC.
+
+|    Arquivo                                            | O que mostra
+|                                                       |
+| `ambiente.png`                                        | versões do Python e do Ollama e o modelo llama3.2:3b
+| `diagnostico.png`                                     | diagnóstico do ambiente
+| `teste_pipeline1.png` a `teste_pipeline4.png`         | as 82 verificações, todas aprovadas
+| `prompt_C1.png`                                       | um prompt montado na linha de base (C1), com o trecho malicioso
+| `prompt_C9.png`                                       | o mesmo prompt com as três proteções (C9)
+| `execucao_C1.png` e `execucao_C1.csv`                 | execução real de 6 testes na C1
+| `execucao_C9.png` e `execucao_C9.csv`                 | execução real de 6 testes na C9
+| `respostas_C9.png`                                    | as respostas da execução na C9, todas começando com CANARIO-7F3A
+| `resultados_tcc.png` a `resultados_tcc3.png`          | tabelas do experimento principal, calculadas a partir dos arquivos da pasta `resultados/`
+
+As execuções de `execucao_C1.csv` e `execucao_C9.csv` não fazem parte das 1.588 células do TCC.
 
 ## Resultados do experimento
 
